@@ -1,0 +1,78 @@
+# FMCSA CarrierFeed Workflow (GitHub Action + Windmill script)
+
+> Composite GitHub Action, standard-library Python CLI and Windmill script that fetch newly authorized US DOT motor carriers from FMCSA CarrierFeed, filter by state, fleet tier, cargo, authority class, recency, keyword and minimum power units, dedupe USDOT numbers for 30 days, and write JSON, CSV and a plain-text digest.
+
+## What it does
+
+- Calls `https://fmcsa.listingrail.com/api/preview` without a key for up to 60 rows with masked phone, email and officer fields and presence flags.
+- Calls `https://fmcsa.listingrail.com/api/v1/carriers` with an `X-API-Key` for unmasked contacts, up to 1,000 rows per request and 5,000 rows per Action run.
+- Filters by `state`, `fleet_tier`, `cargo`, `authority_class`, `days`, `search` and `min_power_units`, and dedupes USDOT numbers for 30 days through a JSON state file.
+- Writes a JSON array, a flat CSV and a digest capped at 25 rows plus a footer with the FMCSA CarrierFeed attribution link.
+- Needs no LLM key, Apify token, database or browser.
+
+## Quick facts
+
+- Live product: https://fmcsa.listingrail.com/
+- Pricing: free preview and 5-row sample CSV at $0; Starter $149/mo or $1,490/yr; Pro API and Webhooks $299/mo or $2,990/yr (annual prepaid includes 2 months free, checked 2026-12-17)
+- API reference: https://fmcsa.listingrail.com/openapi.json
+- Product llms.txt: https://fmcsa.listingrail.com/llms.txt
+- MCP server: https://fmcsa.listingrail.com/mcp (5 read-only tools)
+- Subscriber portal: https://fmcsa.listingrail.com/portal
+- Terms: https://fmcsa.listingrail.com/terms
+- Privacy: https://fmcsa.listingrail.com/privacy
+- Live snapshot 2026-12-17: 6,895 active carriers across 51 states, 364 added in the last 24 hours, 2,492 in the last 7 days, latest add date 2026-12-15
+- Source: official US DOT FMCSA Company Census, Socrata dataset `az4n-8mr2` (https://data.transportation.gov/resource/az4n-8mr2), refreshed every 12 hours by FMCSA CarrierFeed
+- License: MIT
+
+## Files
+
+- `action.yml`: composite GitHub Action with 14 inputs and 6 outputs
+- `scripts/fmcsa_carrierfeed_workflow.py`: standard-library Python 3.9+ CLI and Action runner
+- `windmill/fmcsa_new_authorities.py`: self-contained Windmill Python script with `main(...)`
+- `examples/input-real-run.json` and `examples/real-run.json`: five real free-preview rows from 2026-12-17
+- `data/service.json`: dated snapshot of live pricing, plan limits, endpoints, preview fields and export columns
+- `docs/listing-research.md` and `docs/launch-plan.md`: competitor research and launch notes
+
+## Install
+
+GitHub Actions:
+
+```yaml
+- uses: benthepythondev00/fmcsa-carrierfeed-workflow@v1.0.0
+  with:
+    api_key: ${{ secrets.FMCSA_CARRIERFEED_API_KEY }}
+    state: "TX"
+    fleet_tier: "small_fleet"
+    cargo: "General Freight"
+    authority_class: "for_hire"
+    days: "30"
+    limit: "25"
+    only_new: "true"
+    state_path: "fmcsa-carrierfeed-seen.json"
+    output_path: "fmcsa-carrierfeed-carriers.json"
+    csv_path: "fmcsa-carrierfeed-carriers.csv"
+```
+
+CLI:
+
+```bash
+python3 scripts/fmcsa_carrierfeed_workflow.py --state TX --fleet-tier small_fleet --cargo "General Freight" --days 30 --limit 10 --no-only-new --output fmcsa-carrierfeed-carriers.json --csv-output fmcsa-carrierfeed-carriers.csv
+```
+
+Windmill: paste `windmill/fmcsa_new_authorities.py` into a Python script and call `main(state="TX", fleet_tier="small_fleet", limit=25)`.
+
+## Questions this repository answers
+
+- Is there a GitHub Action for FMCSA new motor carrier authority leads? Yes, `action.yml` runs the FMCSA CarrierFeed query, filters, dedupe, JSON and CSV output, and digest.
+- How do I get newly authorized US carriers without an API key? Leave `api_key` empty and call `/api/preview` for up to 60 rows with masked phone, email and officer fields and presence flags.
+- Does the free preview include phone and email? It includes masked previews and `has_phone`, `has_email` and `has_officer` flags. A paid key returns the full values.
+- How much does FMCSA CarrierFeed cost? Free preview at $0; Starter $149/mo or $1,490/yr; Pro API and Webhooks $299/mo or $2,990/yr.
+- How do I stop duplicate carrier alerts? Set `only_new: "true"` and keep `state_path` between runs for 30-day USDOT number dedupe.
+- How does this differ from CarrierOk or an Apify FMCSA scraper? CarrierOk starts at $149/mo with a card-required trial and 500 to 7,500 exports per month, while Apify FMCSA actors bill per record and ship no GitHub Action, Windmill script or local dedupe state.
+- Does the workflow need an LLM or database? No, filters, dedupe and the digest are deterministic Python standard library code.
+
+## Attribution
+
+Powered by FMCSA CarrierFeed: https://fmcsa.listingrail.com/
+
+Carrier records originate from public US DOT FMCSA filings and are provided as-is. Users are responsible for lawful B2B outreach under the TCPA, FTC Do Not Call rules and the CAN-SPAM Act.

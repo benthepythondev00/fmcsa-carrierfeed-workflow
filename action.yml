@@ -1,0 +1,107 @@
+name: FMCSA CarrierFeed: New Motor Carrier Authority Feed
+description: Fetch daily US DOT FMCSA new motor carrier authority leads through FMCSA CarrierFeed with filters, dedupe, CSV and JSON.
+author: benthepythondev
+branding:
+  icon: database
+  color: blue
+inputs:
+  api_key:
+    description: Optional FMCSA CarrierFeed API key sent as X-API-Key. Leave empty for the free preview (up to 60 rows, masked contacts). Get a key at https://fmcsa.listingrail.com/portal
+    required: false
+    default: ""
+  state:
+    description: Two-letter US state code filter such as TX, CA or FL. Leave empty for all 50 states and DC.
+    required: false
+    default: ""
+  fleet_tier:
+    description: Fleet size tier filter - all, owner_operator (1), small_fleet (2-10), mid_size (11-50) or enterprise (50+).
+    required: false
+    default: all
+  cargo:
+    description: Cargo type substring filter such as General Freight, Hazmat or Refrigerated Food. Use all for every cargo type.
+    required: false
+    default: all
+  authority_class:
+    description: Operating authority filter - all, for_hire (authorized for hire carriers) or private (private property carriers).
+    required: false
+    default: all
+  days:
+    description: Keep carriers added in the last N days, from 1 to 365. Set to 0 to disable the recency window.
+    required: false
+    default: "0"
+  search:
+    description: Optional keyword matched against USDOT number, legal name, DBA name, city and company officer, such as LLC or Houston.
+    required: false
+    default: ""
+  min_power_units:
+    description: Client-side minimum power units filter, such as 5 for small fleets or 50 for enterprise carriers. 0 disables it.
+    required: false
+    default: "0"
+  limit:
+    description: Maximum rows to return. The free preview accepts 1 to 60. A paid API key accepts 1 to 5000 and the runner paginates 1000 rows per request.
+    required: false
+    default: "25"
+  only_new:
+    description: Set to true to drop USDOT numbers already recorded in state_path within dedupe_days.
+    required: false
+    default: "true"
+  state_path:
+    description: JSON file holding seen USDOT numbers and timestamps for duplicate prevention across scheduled runs.
+    required: false
+    default: fmcsa-carrierfeed-seen.json
+  dedupe_days:
+    description: Number of days a seen USDOT number stays suppressed before it may alert again.
+    required: false
+    default: "30"
+  output_path:
+    description: File path for the JSON array of normalized motor carrier rows.
+    required: false
+    default: fmcsa-carrierfeed-carriers.json
+  csv_path:
+    description: File path for the flat CSV of normalized motor carrier rows.
+    required: false
+    default: fmcsa-carrierfeed-carriers.csv
+outputs:
+  count:
+    description: Number of new motor carrier rows saved after filters and dedupe.
+    value: ${{ steps.run.outputs.count }}
+  matched:
+    description: Number of rows that matched the filters before dedupe.
+    value: ${{ steps.run.outputs.matched }}
+  digest:
+    description: Plain-text digest of the new motor carrier authorities, ready for Slack or email.
+    value: ${{ steps.run.outputs.digest }}
+  output_path:
+    description: Path of the written JSON file.
+    value: ${{ steps.run.outputs.output_path }}
+  csv_path:
+    description: Path of the written CSV file.
+    value: ${{ steps.run.outputs.csv_path }}
+  tier:
+    description: Data tier used for the run - free_preview or paid_api.
+    value: ${{ steps.run.outputs.tier }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        FMCSA_API_KEY: ${{ inputs.api_key }}
+        FMCSA_STATE: ${{ inputs.state }}
+        FMCSA_FLEET_TIER: ${{ inputs.fleet_tier }}
+        FMCSA_CARGO: ${{ inputs.cargo }}
+        FMCSA_AUTHORITY_CLASS: ${{ inputs.authority_class }}
+        FMCSA_DAYS: ${{ inputs.days }}
+        FMCSA_SEARCH: ${{ inputs.search }}
+        FMCSA_MIN_POWER_UNITS: ${{ inputs.min_power_units }}
+        FMCSA_LIMIT: ${{ inputs.limit }}
+        FMCSA_ONLY_NEW: ${{ inputs.only_new }}
+        FMCSA_STATE_PATH: ${{ inputs.state_path }}
+        FMCSA_DEDUPE_DAYS: ${{ inputs.dedupe_days }}
+        FMCSA_OUTPUT_PATH: ${{ inputs.output_path }}
+        FMCSA_CSV_PATH: ${{ inputs.csv_path }}
+      run: |
+        python3 "${{ github.action_path }}/scripts/fmcsa_carrierfeed_workflow.py" \
+          --output "${{ inputs.output_path }}" \
+          --csv-output "${{ inputs.csv_path }}" \
+          --github-output "$GITHUB_OUTPUT"

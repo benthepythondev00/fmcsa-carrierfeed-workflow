@@ -1,0 +1,9 @@
+{
+  "state": "TX",
+  "fleet_tier": "small_fleet",
+  "cargo": "General Freight",
+  "authority_class": "for_hire",
+  "days": 30,
+  "limit": 5,
+  "only_new": false
+}
